@@ -415,6 +415,7 @@ fn build_window(app: &AppHandle) -> tauri::Result<()> {
         .background_color(BG)
         .theme(Some(Theme::Dark))
         .initialization_script(INJECT)
+        .zoom_hotkeys_enabled(false)
         .on_navigation(move |url| {
             if stays_inside(url) {
                 return true;

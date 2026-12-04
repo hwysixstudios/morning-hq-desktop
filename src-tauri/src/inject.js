@@ -23,6 +23,14 @@
     return null;
   };
 
+  // No zooming: trackpad pinch (Mac gesture events, Windows ctrl+wheel) and ⌘/Ctrl +/−/0.
+  const stop = (e) => e.preventDefault();
+  ['gesturestart', 'gesturechange', 'gestureend'].forEach((t) => document.addEventListener(t, stop, { passive: false }));
+  window.addEventListener('wheel', (e) => { if (e.ctrlKey || e.metaKey) e.preventDefault(); }, { passive: false });
+  window.addEventListener('keydown', (e) => {
+    if ((e.ctrlKey || e.metaKey) && ['+', '=', '-', '_', '0'].includes(e.key)) e.preventDefault();
+  }, true);
+
   if (!onDash) return;
 
   // The web Notification API, routed to native notifications.
