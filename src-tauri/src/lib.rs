@@ -80,8 +80,25 @@ fn main_window(app: &AppHandle) -> Option<WebviewWindow> {
     app.get_webview_window("main")
 }
 
+/// Host of the page the window is showing, updated on every page load.
+struct CurrentHost(Arc<Mutex<String>>);
+
+fn current_host(app: &AppHandle) -> String {
+    app.try_state::<CurrentHost>()
+        .and_then(|c| c.0.lock().ok().map(|h| h.clone()))
+        .unwrap_or_default()
+}
+
 fn show(app: &AppHandle) {
     if let Some(w) = main_window(app) {
+        // If the window got left on some other page (a stale login page, the Cloudflare
+        // dashboard), bring it back home whenever the app is opened.
+        let host = current_host(app);
+        if !matches!(host.as_str(), "" | HOST | "tauri.localhost" | "localhost") && !w.is_visible().unwrap_or(true) {
+            if let Ok(u) = Url::parse(HOME) {
+                let _ = w.navigate(u);
+            }
+        }
         let _ = w.unminimize();
         let _ = w.show();
         let _ = w.set_focus();
@@ -294,6 +311,7 @@ fn build_menus(app: &AppHandle) -> tauri::Result<()> {
             &MenuItem::with_id(app, "open", "Open Morning HQ", true, None::<&str>)?,
             &MenuItem::with_id(app, "quick", format!("Quick Add…   {shortcut_label}"), true, None::<&str>)?,
             &MenuItem::with_id(app, "sync", "Sync with Todoist", true, None::<&str>)?,
+            &MenuItem::with_id(app, "reload", "Reload", true, None::<&str>)?,
             &PredefinedMenuItem::separator(app)?,
             &t_login,
             &t_morning,
@@ -431,6 +449,7 @@ fn build_window(app: &AppHandle) -> tauri::Result<()> {
     // dashboard), every https hop stays in the window, whichever provider the login goes through.
     let current = Arc::new(Mutex::new(String::new()));
     let current_load = current.clone();
+    app.manage(CurrentHost(current.clone()));
     let builder = WebviewWindowBuilder::new(app, "main", WebviewUrl::App("index.html".into()))
         .title("Morning HQ")
         .inner_size(1280.0, 820.0)
