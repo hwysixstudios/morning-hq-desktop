@@ -48,6 +48,9 @@ fn stays_inside(url: &Url) -> bool {
                 // Cloudflare Access login, its bot check, and the identity providers it can hand off to
                 || host.ends_with(".cloudflareaccess.com")
                 || host == "challenges.cloudflare.com"
+                // Access is set to "Log in with Cloudflare", which goes through the Cloudflare dashboard login
+                || host == "dash.cloudflare.com"
+                || host == "appleid.apple.com"
                 || host == "accounts.google.com"
                 || host == "accounts.youtube.com"
                 || (host == "github.com"
@@ -420,6 +423,7 @@ fn build_window(app: &AppHandle) -> tauri::Result<()> {
             if stays_inside(url) {
                 return true;
             }
+            eprintln!("[morning-hq] opening outside: {url}");
             let _ = handle.opener().open_url(url.as_str(), None::<&str>);
             false
         });
