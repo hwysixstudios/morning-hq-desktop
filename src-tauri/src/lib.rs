@@ -413,8 +413,9 @@ fn build_window(app: &AppHandle) -> tauri::Result<()> {
     let handle = app.clone();
     let builder = WebviewWindowBuilder::new(app, "main", WebviewUrl::App("index.html".into()))
         .title("Morning HQ")
-        .inner_size(440.0, 880.0)
-        .min_inner_size(360.0, 600.0)
+        .inner_size(1280.0, 820.0)
+        .min_inner_size(400.0, 640.0)
+        .center()
         .background_color(BG)
         .theme(Some(Theme::Dark))
         .initialization_script(INJECT)
@@ -454,6 +455,7 @@ pub fn run() {
         .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| show(app)))
         .plugin(
             tauri_plugin_window_state::Builder::default()
+                .with_filename("window-state-v2.json")
                 .with_state_flags(StateFlags::all() & !StateFlags::VISIBLE)
                 .build(),
         )
