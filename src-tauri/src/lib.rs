@@ -5,7 +5,23 @@
 //! native parts: menu bar, tray, global quick-add shortcut, notifications, open at
 //! login and self-updates of the shell itself.
 
-use std::{fs, path::PathBuf, time::Duration};
+use std::{
+    fs,
+    io::Write,
+    path::PathBuf,
+    sync::{Arc, Mutex},
+    time::Duration,
+};
+
+/// Appends to <app log dir>/morning-hq.log so navigation problems can be diagnosed on any machine.
+fn log_line(app: &AppHandle, msg: &str) {
+    if let Ok(dir) = app.path().app_log_dir() {
+        let _ = fs::create_dir_all(&dir);
+        if let Ok(mut f) = fs::OpenOptions::new().create(true).append(true).open(dir.join("morning-hq.log")) {
+            let _ = writeln!(f, "{} {msg}", Local::now().format("%Y-%m-%d %H:%M:%S"));
+        }
+    }
+}
 
 use chrono::{Local, Timelike};
 use tauri::{
@@ -411,6 +427,10 @@ fn build_menus(app: &AppHandle) -> tauri::Result<()> {
 
 fn build_window(app: &AppHandle) -> tauri::Result<()> {
     let handle = app.clone();
+    // Host of the page currently shown. While that's a sign-in page (anything other than the
+    // dashboard), every https hop stays in the window, whichever provider the login goes through.
+    let current = Arc::new(Mutex::new(String::new()));
+    let current_load = current.clone();
     let builder = WebviewWindowBuilder::new(app, "main", WebviewUrl::App("index.html".into()))
         .title("Morning HQ")
         .inner_size(1280.0, 820.0)
@@ -420,11 +440,23 @@ fn build_window(app: &AppHandle) -> tauri::Result<()> {
         .theme(Some(Theme::Dark))
         .initialization_script(INJECT)
         .zoom_hotkeys_enabled(false)
+        .on_page_load(move |_window, payload| {
+            if let Ok(mut h) = current_load.lock() {
+                *h = payload.url().host_str().unwrap_or_default().to_string();
+            }
+        })
         .on_navigation(move |url| {
             if stays_inside(url) {
                 return true;
             }
-            eprintln!("[morning-hq] opening outside: {url}");
+            let signing_in = current
+                .lock()
+                .map(|h| !matches!(h.as_str(), "" | HOST | "tauri.localhost" | "localhost"))
+                .unwrap_or(false);
+            if signing_in && url.scheme() == "https" {
+                return true;
+            }
+            log_line(&handle, &format!("opened in browser: {url}"));
             let _ = handle.opener().open_url(url.as_str(), None::<&str>);
             false
         });

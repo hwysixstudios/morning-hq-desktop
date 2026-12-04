@@ -1,6 +1,6 @@
 [package]
 name = "morning-hq"
-version = "1.0.0"
+version = "1.0.1"
 description = "Morning HQ by ek"
 edition = "2021"
 
