@@ -23,7 +23,7 @@ function Shot($name) {
   [Drawing.Graphics]::FromImage($i).CopyFromScreen($b.Location, [Drawing.Point]::Empty, $b.Size)
   $i.Save("$PWD/check/$name.png")
 }
-function Rect { $h = [W]::FindWindow($null, 'Morning HQ'); $r = New-Object W+RECT; [W]::GetWindowRect($h, [ref]$r) | Out-Null; $r }
+function Rect { $h = [W]::FindWindow([NullString]::Value, 'Morning HQ'); $r = New-Object W+RECT; [W]::GetWindowRect($h, [ref]$r) | Out-Null; $r }
 $screen = [Windows.Forms.Screen]::PrimaryScreen.Bounds
 function IsFull($r) { $r.L -le 0 -and $r.T -le 0 -and $r.R -ge $screen.Width -and $r.B -ge $screen.Height }
 
@@ -46,7 +46,7 @@ Check 'login launch is full screen' (IsFull $r) "$($r.L),$($r.T) $($r.R)x$($r.B)
 
 # 3. Ctrl+Shift+Space brings it back from minimized and from hidden.
 foreach ($mode in 6, 0) {
-  $h = [W]::FindWindow($null, 'Morning HQ')
+  $h = [W]::FindWindow([NullString]::Value, 'Morning HQ')
   [W]::ShowWindow($h, $mode) | Out-Null; Start-Sleep 2
   foreach ($k in 0x11, 0x10, 0x20) { [W]::keybd_event($k, 0, 0, [UIntPtr]::Zero) }
   foreach ($k in 0x20, 0x10, 0x11) { [W]::keybd_event($k, 0, 2, [UIntPtr]::Zero) }
