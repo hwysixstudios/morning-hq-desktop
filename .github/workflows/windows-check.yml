@@ -1,0 +1,30 @@
+# Runs the real Windows app on every push to main: does it register itself to open at login,
+# does that login command open it full screen, and does the quick-add shortcut bring it back?
+name: Windows check
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  check:
+    runs-on: windows-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: './src-tauri -> target'
+      - run: bun install --frozen-lockfile
+      - run: bunx tauri build --no-bundle
+      - name: Try it
+        shell: pwsh
+        run: ./scripts/windows-check.ps1
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: windows-check
+          path: check/

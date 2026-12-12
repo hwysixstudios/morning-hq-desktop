@@ -11,7 +11,8 @@ time the app opens. No reinstall needed for UI changes.
 - Global quick add from anywhere: ⌘⇧Space on Mac, Ctrl+Shift+Space on Windows
 - Native notifications: the site's `new Notification(...)` goes to macOS / Windows notifications,
   plus a "Good morning, ek" summary at 6:00 AM (toggle: Morning Notification)
-- Open at Login toggle
+- Open at Login toggle. On Windows it's on from the first run, and a start at login opens full screen
+  (F11 or Esc leaves full screen, or Full Screen On/Off in the tray)
 - Closing the window keeps the app in the menu bar / tray; quit from the menu
 - The title bar follows the site's light/dark theme-color
 - Links that leave the app (anything not dash.eekemini.com or the Cloudflare Access login) open in

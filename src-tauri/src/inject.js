@@ -37,7 +37,8 @@
   // text field, and any history.back() all stay on this page.
   const editable = (el) => el && el.closest && el.closest('input,textarea,select,[contenteditable]');
   history.pushState({ ek: 1 }, '', location.href);
-  window.addEventListener('popstate', () => history.pushState({ ek: 1 }, '', location.href));
+  // Only re-arm at the bottom of the history; the site's own pages (#/task/…) keep their Back.
+  window.addEventListener('popstate', (e) => { if (!e.state) history.pushState({ ek: 1 }, '', location.href); });
   ['mousedown', 'mouseup', 'auxclick', 'pointerup'].forEach((t) =>
     window.addEventListener(t, (e) => { if (e.button === 3 || e.button === 4) { e.preventDefault(); e.stopPropagation(); } }, true));
   window.addEventListener('keydown', (e) => {
@@ -45,6 +46,14 @@
     if (e.key === 'BrowserBack' || e.key === 'BrowserForward') e.preventDefault();
     if (e.key === 'Backspace' && !editable(e.target)) e.preventDefault();
     if ((e.metaKey) && (e.key === '[' || e.key === ']')) e.preventDefault();
+  }, true);
+
+  // F11 flips full screen. Esc leaves it, unless Esc has something in the app to close first.
+  window.addEventListener('keydown', (e) => {
+    if (e.key === 'F11') { e.preventDefault(); if (!e.repeat) invoke('set_full_screen', {}).catch(() => {}); }
+    if (e.key === 'Escape' && !editable(e.target) && !location.hash.startsWith('#/') && !document.querySelector('#qa.open,#case.open')) {
+      invoke('set_full_screen', { on: false }).catch(() => {});
+    }
   }, true);
 
   // The web Notification API, routed to native notifications.

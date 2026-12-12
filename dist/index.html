@@ -1,6 +1,5 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><title>Morning HQ</title>
-<script>if (navigator.onLine) location.replace('https://dash.eekemini.com/');</script>
 <style>
 html,body{height:100%;margin:0;background:#121010;color:#f4f2ef;font:15px -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;-webkit-user-select:none;user-select:none;cursor:default}
 main{height:100%;display:grid;place-items:center;text-align:center}
@@ -11,7 +10,17 @@ button{font:inherit;color:#121010;background:#f4f2ef;border:0;border-radius:999p
 <body><main><div class="off"><h1>You're offline</h1><p>Morning HQ loads as soon as you're back online.</p>
 <button onclick="location.replace('https://dash.eekemini.com/')">Try again</button></div></main>
 <script>
-if (!navigator.onLine) document.documentElement.classList.add('offline');
-addEventListener('online', () => location.replace('https://dash.eekemini.com/'));
+// Started at login, the app can be up before the Wi-Fi is. Wait until the site answers, then go.
+const HOME = 'https://dash.eekemini.com/';
+async function go() {
+  try {
+    await fetch(HOME, { mode: 'no-cors', cache: 'no-store', credentials: 'omit', signal: AbortSignal.timeout(6000) });
+    location.replace(HOME);
+  } catch {
+    document.documentElement.classList.add('offline');
+    setTimeout(go, 2000);
+  }
+}
+go();
 </script>
 </body></html>

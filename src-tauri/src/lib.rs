@@ -43,6 +43,8 @@ use tauri_plugin_window_state::StateFlags;
 const HOST: &str = "dash.eekemini.com";
 const HOME: &str = "https://dash.eekemini.com/";
 const SHORTCUT: &str = "CommandOrControl+Shift+Space";
+/// Passed by the login item, so a start at boot can be told apart from opening the app by hand.
+const AT_LOGIN: &str = "--at-login";
 const INJECT: &str = include_str!("inject.js");
 const BG: Color = Color(18, 16, 16, 255);
 
@@ -111,6 +113,14 @@ fn run_js(app: &AppHandle, js: &str) {
     }
 }
 
+/// Full screen on or off; None flips it.
+fn full_screen(app: &AppHandle, on: Option<bool>) {
+    if let Some(w) = main_window(app) {
+        let on = on.unwrap_or(!w.is_fullscreen().unwrap_or(false));
+        let _ = w.set_fullscreen(on);
+    }
+}
+
 fn quick_add(app: &AppHandle) {
     show(app);
     run_js(app, "window.__ekQuickAdd && window.__ekQuickAdd()");
@@ -142,6 +152,12 @@ fn notify(app: AppHandle, title: String, body: Option<String>) -> Result<(), Str
         n = n.body(b);
     }
     n.show().map_err(|e| e.to_string())
+}
+
+/// F11 flips full screen, Esc leaves it (see inject.js).
+#[tauri::command]
+fn set_full_screen(app: AppHandle, on: Option<bool>) {
+    full_screen(&app, on);
 }
 
 /// Match the title bar to the page's theme-color so light and dark mode both look seamless.
@@ -179,6 +195,25 @@ fn set_morning(app: &AppHandle, on: bool) {
             }
             let _ = fs::write(p, b"");
         }
+    }
+}
+
+/// Windows PC: open at login is on from the start, so the dashboard is the first thing on screen.
+/// Done once; after that the "Open at Login" toggle in the tray decides.
+#[cfg(all(windows, not(debug_assertions)))]
+fn open_at_login_by_default(app: &AppHandle) {
+    let Some(flag) = flag_path(app, "login-default-set") else { return };
+    if flag.exists() {
+        return;
+    }
+    match app.autolaunch().enable() {
+        Ok(()) => {
+            if let Some(d) = flag.parent() {
+                let _ = fs::create_dir_all(d);
+            }
+            let _ = fs::write(flag, b"");
+        }
+        Err(e) => log_line(app, &format!("open at login failed: {e}")),
     }
 }
 
@@ -275,6 +310,10 @@ fn on_menu(app: &AppHandle, event: MenuEvent) {
             run_js(app, "window.__ekSync && window.__ekSync()");
         }
         "reload" => reload(app),
+        "fullscreen" => {
+            show(app);
+            full_screen(app, None);
+        }
         "updates" => check_updates(app.clone(), true),
         "login" => {
             let al = app.autolaunch();
@@ -312,6 +351,7 @@ fn build_menus(app: &AppHandle) -> tauri::Result<()> {
             &MenuItem::with_id(app, "quick", format!("Quick Add…   {shortcut_label}"), true, None::<&str>)?,
             &MenuItem::with_id(app, "sync", "Sync with Todoist", true, None::<&str>)?,
             &MenuItem::with_id(app, "reload", "Reload", true, None::<&str>)?,
+            &MenuItem::with_id(app, "fullscreen", "Full Screen On/Off", true, None::<&str>)?,
             &PredefinedMenuItem::separator(app)?,
             &t_login,
             &t_morning,
@@ -507,14 +547,15 @@ pub fn run() {
         .plugin(
             tauri_plugin_window_state::Builder::default()
                 .with_filename("window-state-v2.json")
-                .with_state_flags(StateFlags::all() & !StateFlags::VISIBLE)
+                // Full screen is only for starting at login, so it isn't remembered.
+                .with_state_flags(StateFlags::all() & !StateFlags::VISIBLE & !StateFlags::FULLSCREEN)
                 .build(),
         )
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_notification::init())
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
-        .plugin(tauri_plugin_autostart::init(MacosLauncher::LaunchAgent, None))
+        .plugin(tauri_plugin_autostart::init(MacosLauncher::LaunchAgent, Some(vec![AT_LOGIN])))
         .plugin(
             tauri_plugin_global_shortcut::Builder::new()
                 .with_handler(|app, _shortcut, event| {
@@ -524,13 +565,21 @@ pub fn run() {
                 })
                 .build(),
         )
-        .invoke_handler(tauri::generate_handler![open_external, notify, set_chrome])
+        .invoke_handler(tauri::generate_handler![open_external, notify, set_chrome, set_full_screen])
         .setup(|app| {
             let handle = app.handle().clone();
             build_window(&handle)?;
+            #[cfg(all(windows, not(debug_assertions)))]
+            open_at_login_by_default(&handle);
+            if std::env::args().any(|a| a == AT_LOGIN) {
+                show(&handle);
+                full_screen(&handle, Some(true));
+            }
             build_menus(&handle)?;
             // If another app already owns the shortcut, carry on without it.
-            let _ = handle.global_shortcut().register(SHORTCUT);
+            if let Err(e) = handle.global_shortcut().register(SHORTCUT) {
+                log_line(&handle, &format!("quick add shortcut unavailable: {e}"));
+            }
             start_morning_timer(handle.clone());
             // Quiet update check shortly after launch, then every 6 hours.
             let h = handle.clone();
