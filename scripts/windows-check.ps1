@@ -43,7 +43,7 @@ cmd /c "start `"`" $run"
 Start-Sleep 20
 Shot 'at-login'
 $r = Rect
-Check 'login launch is full screen' (IsFull $r) "$($r.L),$($r.T) $($r.R)x$($r.B) on $($screen.Width)x$($screen.Height)"
+Check 'login launch opens, not full screen' ($r.R -gt 0 -and -not (IsFull $r)) "$($r.L),$($r.T) $($r.R)x$($r.B) on $($screen.Width)x$($screen.Height)"
 
 # 3. Ctrl+Shift+Space brings it back after minimizing, and after closing with the X (which hides it).
 foreach ($mode in 'minimized', 'closed') {

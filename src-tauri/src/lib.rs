@@ -571,9 +571,9 @@ pub fn run() {
             build_window(&handle)?;
             #[cfg(all(windows, not(debug_assertions)))]
             open_at_login_by_default(&handle);
+            // Started at login: a normal window (ek turned off automatic full screen in 1.1.1).
             if std::env::args().any(|a| a == AT_LOGIN) {
                 show(&handle);
-                full_screen(&handle, Some(true));
             }
             build_menus(&handle)?;
             // If another app already owns the shortcut, carry on without it.
